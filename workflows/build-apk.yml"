@@ -1,0 +1,77 @@
+name: Build Release Android APK
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-release-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install Python Pillow for App Icon Resizing
+        run: python3 -m pip install --upgrade pip pillow
+
+      - name: Prepare web assets & Capacitor Android project
+        run: |
+          mkdir -p www
+          cp index.html manifest.json sw.js logo.png icon-192.png icon-512.png icon-512-maskable.png www/
+          npm install
+          npx cap add android
+          python3 - << 'EOF'
+          import os
+          from PIL import Image
+          src = Image.open("icon-512.png")
+          mask = Image.open("icon-512-maskable.png")
+          densities = {
+            "mipmap-mdpi": 48,
+            "mipmap-hdpi": 72,
+            "mipmap-xhdpi": 96,
+            "mipmap-xxhdpi": 144,
+            "mipmap-xxxhdpi": 192
+          }
+          for folder, px in densities.items():
+            out_dir = f"android/app/src/main/res/{folder}"
+            os.makedirs(out_dir, exist_ok=True)
+            src.resize((px, px), Image.Resampling.LANCZOS).save(f"{out_dir}/ic_launcher.png")
+            mask.resize((px, px), Image.Resampling.LANCZOS).save(f"{out_dir}/ic_launcher_round.png")
+            mask.resize((px, px), Image.Resampling.LANCZOS).save(f"{out_dir}/ic_launcher_foreground.png")
+          EOF
+          npx cap sync android
+
+      - name: Build Unsigned Release APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease
+
+      - name: Align & Sign Release APK
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          BUILD_TOOLS=$(ls -d "$SDK_ROOT/build-tools/"* | sort -V | tail -n 1)
+          keytool -genkeypair -v             -keystore goosebumps-release.jks             -alias goosebumps             -keyalg RSA             -keysize 2048             -validity 10000             -storepass "Goosebumps2026"             -keypass "Goosebumps2026"             -dname "CN=Goosebumps Ultimate, OU=Goosebumps Ultimate, O=Goosebumps Ultimate, L=Hyderabad, ST=Telangana, C=IN"
+          UNSIGNED_APK=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          mkdir -p release-output
+          "$BUILD_TOOLS/zipalign" -v -p 4 "$UNSIGNED_APK" release-output/app-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign             --ks goosebumps-release.jks             --ks-key-alias goosebumps             --ks-pass "pass:Goosebumps2026"             --key-pass "pass:Goosebumps2026"             --out release-output/Goosebumps-Ultimate-Release.apk             release-output/app-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify release-output/Goosebumps-Ultimate-Release.apk
+
+      - name: Upload Goosebumps-Ultimate-Release.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: Goosebumps-Ultimate-Release-APK
+          path: release-output/Goosebumps-Ultimate-Release.apk
