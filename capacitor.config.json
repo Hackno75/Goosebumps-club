@@ -1,0 +1,8 @@
+{
+  "appId": "com.goosebumps.ultimate",
+  "appName": "Goosebumps Ultimate",
+  "webDir": "www",
+  "android": {
+    "backgroundColor": "#0b132b"
+  }
+}

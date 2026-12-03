@@ -1,0 +1,1320 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b132b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png" />
+  <title>Goosebumps Ultimate</title>
+
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js"></script>
+
+  <style>
+    :root {
+      --bg: #0b132b;
+      --surface: #121b36;
+      --card: #1c2541;
+      --bubble: #192442;
+      --border: #2a375c;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --wa-green: #25d366;
+      --primary: #10b981;
+      --crimson: #e63946;
+      --blue: #3b82f6;
+      --amber: #f59e0b;
+      --danger: #ef4444;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    html, body {
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: hidden;
+      touch-action: manipulation;
+    }
+    body {
+      padding: 66px 12px 84px;
+      max-width: 640px;
+      margin: 0 auto;
+    }
+
+    /* Top App Bar */
+    .topbar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: calc(58px + env(safe-area-inset-top));
+      padding-top: env(safe-area-inset-top);
+      background: #0e1733;
+      border-bottom: 1px solid var(--border);
+      z-index: 150;
+      display: flex;
+      align-items: center;
+    }
+    .topbar-inner {
+      width: 100%;
+      max-width: 640px;
+      margin: 0 auto;
+      padding: 0 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand img {
+      width: 38px;
+      height: 38px;
+      border-radius: 9px;
+      background: #fff;
+      padding: 2px;
+      border: 1.5px solid var(--crimson);
+      object-fit: contain;
+    }
+    .brand-title { font-size: 1rem; font-weight: 800; color: #fff; line-height: 1.15; }
+    .brand-sub { font-size: 0.66rem; color: #fca5a5; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+
+    .topbar-right { display: flex; align-items: center; gap: 8px; }
+    .user-chip-btn {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: #fff;
+      padding: 5px 10px;
+      border-radius: 16px;
+      font-size: 0.74rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .menu-btn {
+      padding: 6px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: #fff;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .menu-btn.active { border-color: var(--crimson); background: rgba(230, 57, 70, 0.25); }
+
+    /* Bottom Navigation Bar (Feed, Stats, Attendance) */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: calc(62px + env(safe-area-inset-bottom));
+      padding-bottom: env(safe-area-inset-bottom);
+      background: #0e1733;
+      border-top: 1px solid var(--border);
+      z-index: 150;
+      display: flex;
+      justify-content: center;
+    }
+    .bottom-nav-inner {
+      width: 100%;
+      max-width: 640px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .bnav-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 0.72rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .bnav-icon { font-size: 1.15rem; padding: 3px 16px; border-radius: 14px; }
+    .bnav-btn.active { color: #fff; }
+    .bnav-btn.active .bnav-icon { background: rgba(230, 57, 70, 0.28); color: #ff758f; }
+
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* Auth Welcome Screen */
+    .auth-card {
+      background: var(--card);
+      border: 1px solid var(--crimson);
+      border-radius: 16px;
+      padding: 20px 14px;
+      margin-top: 10px;
+    }
+    .auth-hero { text-align: center; margin-bottom: 18px; }
+    .auth-hero img {
+      width: 104px;
+      height: 104px;
+      border-radius: 18px;
+      background: #fff;
+      padding: 6px;
+      border: 2px solid var(--crimson);
+      object-fit: contain;
+      margin-bottom: 8px;
+    }
+    .auth-hero h2 { font-size: 1.25rem; font-weight: 900; color: #fff; }
+    .auth-hero p { font-size: 0.82rem; color: var(--muted); margin-top: 4px; }
+
+    .choice-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+    .choice-btn {
+      padding: 13px 10px;
+      border-radius: 11px;
+      font-size: 0.92rem;
+      font-weight: 800;
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: #fff;
+    }
+    .choice-btn.active-login { background: var(--wa-green); color: #052e16; border-color: var(--wa-green); }
+    .choice-btn.active-signup { background: var(--crimson); color: #fff; border-color: var(--crimson); }
+
+    label {
+      display: block;
+      font-size: 0.68rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      margin-bottom: 4px;
+      font-weight: 700;
+    }
+    input[type="text"], input[type="email"], input[type="password"], input[type="number"], select, textarea {
+      width: 100%;
+      padding: 10px 11px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 16px;
+    }
+    textarea { min-height: 72px; resize: vertical; }
+
+    .btn {
+      padding: 11px 14px;
+      border-radius: 10px;
+      border: none;
+      font-weight: 800;
+      font-size: 0.9rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn-full { width: 100%; }
+    .btn-green { background: var(--wa-green); color: #052e16; }
+    .btn-crimson { background: var(--crimson); color: #fff; }
+    .btn-dark { background: var(--bg); color: #fff; border: 1px solid var(--border); }
+    .btn-sm { padding: 6px 10px; font-size: 0.76rem; border-radius: 8px; }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+    .card-title { font-size: 0.98rem; font-weight: 800; color: #fff; margin-bottom: 4px; }
+    .card-sub { font-size: 0.78rem; color: var(--muted); margin-bottom: 10px; line-height: 1.38; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+
+    /* Feed & Photo Post */
+    .photo-upload-bar { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .photo-pick-btn {
+      padding: 7px 11px;
+      border-radius: 9px;
+      border: 1px dashed var(--wa-green);
+      background: rgba(37, 211, 102, 0.12);
+      color: #6ee7b7;
+      font-size: 0.78rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .preview-box { margin-top: 8px; display: none; }
+    .preview-box.show { display: block; }
+    .preview-box img { width: 100%; max-height: 240px; object-fit: cover; border-radius: 10px; border: 1px solid var(--border); }
+
+    .feed-item {
+      background: var(--bubble);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .feed-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+    .feed-author-row { display: flex; align-items: center; gap: 8px; }
+    .avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--crimson);
+      color: #fff;
+      font-weight: 900;
+      font-size: 0.82rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .feed-name { font-size: 0.9rem; font-weight: 800; color: #fff; }
+    .feed-time { font-size: 0.68rem; color: var(--muted); }
+    .feed-text { font-size: 0.88rem; line-height: 1.46; color: #f1f5f9; margin: 6px 0 8px; white-space: pre-wrap; }
+    .feed-photo { width: 100%; max-height: 320px; object-fit: cover; border-radius: 10px; margin-bottom: 8px; border: 1px solid var(--border); }
+    .react-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .react-btn {
+      padding: 4px 9px;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: #fff;
+      font-size: 0.76rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .react-btn.active { border-color: var(--wa-green); background: rgba(37, 211, 102, 0.16); color: #6ee7b7; }
+    .reply-box { margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); }
+    .reply-line { font-size: 0.78rem; color: #cbd5e1; margin-bottom: 4px; }
+    .reply-form { display: flex; gap: 6px; margin-top: 6px; }
+    .reply-form input { padding: 6px 9px; font-size: 14px; }
+
+    /* Read-Only Stats Cards */
+    .readonly-pill {
+      display: inline-block;
+      font-size: 0.66rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      padding: 2px 7px;
+      border-radius: 8px;
+      background: rgba(59, 130, 246, 0.2);
+      color: #93c5fd;
+      margin-bottom: 8px;
+    }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 10px; }
+    .kpi-box { background: var(--bg); border: 1px solid var(--border); border-radius: 9px; padding: 8px 4px; text-align: center; }
+    .kpi-val { font-size: 1.02rem; font-weight: 900; color: #fff; }
+    .kpi-lbl { font-size: 0.63rem; color: var(--muted); text-transform: uppercase; }
+
+    .stat-detail-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 10px;
+      margin-bottom: 8px;
+    }
+    .stat-detail-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    .net-tag { font-size: 0.75rem; font-weight: 800; padding: 2px 8px; border-radius: 10px; }
+    .net-tag.pos { background: rgba(37, 211, 102, 0.2); color: #6ee7b7; }
+    .net-tag.neg { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+    .net-tag.neu { background: rgba(148, 163, 184, 0.18); color: #cbd5e1; }
+
+    /* Practice Attendance */
+    .att-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .att-session-head {
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+    }
+    .att-checkin-panel {
+      display: none;
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+    }
+    .att-checkin-panel.open { display: block; }
+    .att-two-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+    .att-choice {
+      padding: 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: #fff;
+      font-weight: 800;
+      font-size: 0.84rem;
+      cursor: pointer;
+    }
+    .att-choice.picked-present { border-color: var(--wa-green); background: rgba(37, 211, 102, 0.22); color: #6ee7b7; }
+    .att-choice.picked-late { border-color: var(--amber); background: rgba(245, 158, 11, 0.22); color: #fcd34d; }
+
+    .att-log-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 6px 9px;
+      border-radius: 8px;
+      background: var(--bg);
+      margin-top: 5px;
+      font-size: 0.76rem;
+    }
+    .st-pill { font-weight: 800; padding: 2px 7px; border-radius: 7px; font-size: 0.7rem; }
+    .st-pill.present { background: rgba(37, 211, 102, 0.2); color: #6ee7b7; }
+    .st-pill.late { background: rgba(245, 158, 11, 0.2); color: #fcd34d; }
+    .st-pill.absent { background: rgba(239, 68, 68, 0.2); color: #fca5a5; }
+
+    /* Menu View (Profile & Match History + Read-Only Team Matches) */
+    .menu-subtabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+    .menu-subtab {
+      padding: 9px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-weight: 800;
+      font-size: 0.82rem;
+      cursor: pointer;
+    }
+    .menu-subtab.active { background: var(--crimson); color: #fff; border-color: var(--crimson); }
+
+    .match-ro-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 11px;
+      margin-bottom: 7px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    #toast {
+      position: fixed;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 90%;
+      max-width: 420px;
+      text-align: center;
+      background: #065f46;
+      color: #ecfdf5;
+      border: 1px solid #10b981;
+      padding: 10px 14px;
+      border-radius: 10px;
+      font-size: 0.84rem;
+      font-weight: 700;
+      display: none;
+      z-index: 999;
+    }
+  </style>
+</head>
+<body>
+  <div id="toast"></div>
+
+  <!-- Top Header -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <img src="logo.png" alt="Goosebumps Ultimate" />
+        <div>
+          <div class="brand-title">Goosebumps Ultimate</div>
+          <div class="brand-sub">Men's Squad</div>
+        </div>
+      </div>
+      <div class="topbar-right" id="topbarAuthControls" style="display:none;">
+        <button type="button" class="user-chip-btn" id="headerPlayerBtn" onclick="openMenuScreen('profile')">Player</button>
+        <button type="button" class="menu-btn" id="headerMenuBtn" onclick="openMenuScreen('history')">Menu ☰</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- SCREEN 1: LOGIN & CREATE ACCOUNT -->
+  <section class="screen active" id="screenAuth">
+    <div class="auth-card">
+      <div class="auth-hero">
+        <img src="logo.png" alt="Goosebumps Ultimate Logo" />
+        <h2>Goosebumps Ultimate</h2>
+        <p>Sign in with your email and password or create a player account.</p>
+      </div>
+
+      <div class="choice-pair">
+        <button type="button" class="choice-btn active-login" id="btnAuthLogin" onclick="switchAuthMode('login')">Login</button>
+        <button type="button" class="choice-btn" id="btnAuthSignup" onclick="switchAuthMode('signup')">Create Account</button>
+      </div>
+
+      <div id="loginFormPanel">
+        <div style="margin-bottom:10px;">
+          <label>Email</label>
+          <input type="email" id="loginEmailInput" placeholder="pavan@goosebumps.in" />
+        </div>
+        <div style="margin-bottom:14px;">
+          <label>Password</label>
+          <input type="password" id="loginPassInput" placeholder="Enter password" />
+        </div>
+        <button type="button" class="btn btn-green btn-full" onclick="doEmailLogin()">Login</button>
+      </div>
+
+      <div id="signupFormPanel" style="display:none;">
+        <div style="margin-bottom:10px;">
+          <label>Name</label>
+          <input type="text" id="signupNameInput" placeholder="Your full name" />
+        </div>
+        <div style="margin-bottom:10px;">
+          <label>Gmail</label>
+          <input type="email" id="signupEmailInput" placeholder="yourname@gmail.com" />
+        </div>
+        <div style="margin-bottom:14px;">
+          <label>Password</label>
+          <input type="password" id="signupPassInput" placeholder="At least 6 characters" />
+        </div>
+        <button type="button" class="btn btn-crimson btn-full" onclick="doCreateAccount()">Create Account</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- SCREEN 2: BASIC INFORMATION (SHOWN RIGHT AFTER CREATING ACCOUNT & IN PROFILE MENU) -->
+  <section class="screen" id="screenBasicInfo">
+    <div class="card">
+      <div class="card-title" id="basicInfoHeading">Basic Information</div>
+      <div class="card-sub" id="basicInfoSub">Add your Name, Gmail, Age, Gender, Game Roles, and Jersey Number.</div>
+
+      <div class="grid-2">
+        <div>
+          <label>Name</label>
+          <input type="text" id="infoName" placeholder="Full name" />
+        </div>
+        <div>
+          <label>Gmail</label>
+          <input type="email" id="infoGmail" placeholder="name@gmail.com" />
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label>Age</label>
+          <input type="number" id="infoAge" placeholder="e.g. 24" min="10" max="70" />
+        </div>
+        <div>
+          <label>Gender</label>
+          <select id="infoGender">
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div>
+          <label>Game Roles</label>
+          <input type="text" id="infoRoles" placeholder="e.g. Handler, Cutter" />
+        </div>
+        <div>
+          <label>Jersey Number</label>
+          <input type="number" id="infoJersey" placeholder="e.g. 7" />
+        </div>
+      </div>
+
+      <button type="button" class="btn btn-green btn-full" id="saveBasicInfoBtn" onclick="saveBasicInformation()">Save &amp; Continue</button>
+      <button type="button" class="btn btn-dark btn-full" style="margin-top:8px;" onclick="doLogout()">Logout</button>
+    </div>
+  </section>
+
+  <!-- SCREEN 3: TEAM FEED (POST TEXT & PHOTOS) -->
+  <section class="screen" id="screenFeed">
+    <div class="card">
+      <div class="card-title">Team Feed</div>
+      <textarea id="postComposerText" placeholder="Post a match update, highlight, or note..."></textarea>
+
+      <div class="photo-upload-bar">
+        <label class="photo-pick-btn" for="postPhotoFile">📷 Post Image</label>
+        <input type="file" id="postPhotoFile" accept="image/*" style="display:none;" onchange="onPhotoFilePick(event)" />
+        <span id="postPhotoLabel" style="font-size:0.74rem;color:#94a3b8;">No image selected</span>
+      </div>
+
+      <div class="preview-box" id="postPhotoPreviewWrap">
+        <img id="postPhotoPreviewImg" alt="Selected post image" />
+        <button type="button" class="btn btn-dark btn-sm" style="margin-top:6px;" onclick="clearPostPhoto()">Remove Image</button>
+      </div>
+
+      <button type="button" class="btn btn-green btn-full" style="margin-top:10px;" onclick="submitFeedUpdate()">Post</button>
+    </div>
+
+    <div id="feedPostsContainer"></div>
+  </section>
+
+  <!-- SCREEN 4: READ-ONLY PLAYER STATS (LINKED FROM TRACKER) -->
+  <section class="screen" id="screenStats">
+    <div class="card">
+      <span class="readonly-pill">Read-Only · Linked From Tracker</span>
+      <div class="card-title" id="statsPlayerTitle">My Stats</div>
+      <div class="card-sub" id="statsPlayerSub">Showing stats recorded from the Ultimate Frisbee tracker.</div>
+      <div class="kpi-grid" id="playerTotalsKpis"></div>
+      <div id="playerMatchStatsList"></div>
+    </div>
+  </section>
+
+  <!-- SCREEN 5: PRACTICE ATTENDANCE -->
+  <section class="screen" id="screenAttendance">
+    <div class="card">
+      <div class="card-title">Create Practice Session</div>
+      <div class="grid-2">
+        <div>
+          <label>Session Name</label>
+          <input type="text" id="newSessName" placeholder="e.g. Evening Drills" />
+        </div>
+        <div>
+          <label>Date &amp; Time</label>
+          <input type="text" id="newSessDateTime" placeholder="e.g. 2026-12-03 · 17:30" />
+        </div>
+      </div>
+      <button type="button" class="btn btn-crimson btn-full" onclick="createPracticeSession()">Create Session</button>
+    </div>
+
+    <div id="attendanceList"></div>
+  </section>
+
+  <!-- SCREEN 6: MENU VIEW (PROFILE & MATCH HISTORY + READ-ONLY TEAM MATCHES) -->
+  <section class="screen" id="screenMenu">
+    <div class="menu-subtabs">
+      <button type="button" class="menu-subtab active" id="subtabHistory" onclick="setMenuSubtab('history')">Match History</button>
+      <button type="button" class="menu-subtab" id="subtabProfile" onclick="setMenuSubtab('profile')">Profile</button>
+    </div>
+
+    <div id="menuHistoryPanel">
+      <div class="card">
+        <span class="readonly-pill">Read-Only · From Tracker Excel</span>
+        <div class="card-title">Team Matches List</div>
+        <div class="card-sub">Matches imported from the tournament tracker workbook.</div>
+        <div id="readOnlyTeamMatchesList"></div>
+      </div>
+
+      <div class="card">
+        <span class="readonly-pill">Read-Only · My Matches</span>
+        <div class="card-title">My Match History</div>
+        <div id="myMatchHistoryList"></div>
+      </div>
+    </div>
+
+    <div id="menuProfilePanel" style="display:none;"></div>
+  </section>
+
+  <!-- Bottom Navigation Bar -->
+  <nav class="bottom-nav" id="mainBottomNav" style="display:none;">
+    <div class="bottom-nav-inner">
+      <button type="button" class="bnav-btn active" id="navFeed" onclick="showTab('feed')">
+        <span class="bnav-icon">📢</span>
+        <span>Feed</span>
+      </button>
+      <button type="button" class="bnav-btn" id="navStats" onclick="showTab('stats')">
+        <span class="bnav-icon">📊</span>
+        <span>Stats</span>
+      </button>
+      <button type="button" class="bnav-btn" id="navAttendance" onclick="showTab('attendance')">
+        <span class="bnav-icon">✅</span>
+        <span>Attendance</span>
+      </button>
+    </div>
+  </nav>
+
+  <script>
+    const FIREBASE_CONFIG = {
+      apiKey: "AIzaSyB1IkcYb1aeCTIzsRTHjqffc-OyoUnbSyg",
+      authDomain: "goosebumps-ultimate-club.firebaseapp.com",
+      projectId: "goosebumps-ultimate-club",
+      storageBucket: "goosebumps-ultimate-club.firebasestorage.app",
+      messagingSenderId: "868494436832",
+      appId: "1:868494436832:web:b53941ebc98a2e795ea385",
+      measurementId: "G-1BK5ET12QW"
+    };
+
+    const STORAGE_KEY = 'goosebumps_ultimate_state_v3';
+    const SESSION_USER_KEY = 'goosebumps_ultimate_user_v3';
+
+    const EXCEL_SEED_STATS = [{"id": "pavan_m1", "playerName": "Pavan", "day": "Day 1", "matchNo": "Match 1", "opponent": "Hyderabad Disc Dogs", "result": "Win", "role": "Handler, Cutter", "points": 9, "goals": 2, "easyGoals": 1, "difficultGoals": 1, "assists": 3, "hockeyAssists": 2, "ds": 2, "drops": 0, "executionError": 1, "decisionError": 0, "turnovers": 1, "net": 6, "strengths": "Clean Breaks (2), Patient Resets (1)", "lacks": "Forced Hucks (1)", "note": "Strong handler movement on break side"}, {"id": "pavan_m2", "playerName": "Pavan", "day": "Day 1", "matchNo": "Match 2", "opponent": "Deccan Flyers", "result": "Win", "role": "Handler", "points": 11, "goals": 1, "easyGoals": 1, "difficultGoals": 0, "assists": 4, "hockeyAssists": 1, "ds": 1, "drops": 0, "executionError": 0, "decisionError": 1, "turnovers": 1, "net": 5, "strengths": "Sharp Under-Cuts (2), Lockdown Mark (1)", "lacks": "Late Reset Cut (1)", "note": "High efficiency on offense"}];
+    const EXCEL_SEED_MATCHES = [{"id": "tm_1", "day": "Day 1", "matchNo": "Match 1", "opponent": "Hyderabad Disc Dogs", "result": "Win", "score": "13 - 9"}, {"id": "tm_2", "day": "Day 1", "matchNo": "Match 2", "opponent": "Deccan Flyers", "result": "Win", "score": "15 - 11"}, {"id": "tm_3", "day": "Day 2", "matchNo": "Match 3", "opponent": "Southside Spinners", "result": "Loss", "score": "11 - 13"}];
+
+    let cloudDb = null;
+    let cloudOnline = false;
+    let draftPhotoData = '';
+    let isOnboardingProfile = false;
+
+    let state = {
+      accounts: {},
+      posts: [],
+      trackerStats: EXCEL_SEED_STATS,
+      teamMatches: EXCEL_SEED_MATCHES,
+      attendanceSessions: [
+        {
+          id: 'sess_default_1',
+          title: 'Morning Squad Practice',
+          sessionDateTime: '2026-12-03 · 06:30 AM',
+          createdAt: Date.now(),
+          submissions: {}
+        }
+      ]
+    };
+
+    let activeUser = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            state = Object.assign(state, parsed);
+            if (!state.trackerStats || !state.trackerStats.length) state.trackerStats = EXCEL_SEED_STATS;
+            if (!state.teamMatches || !state.teamMatches.length) state.teamMatches = EXCEL_SEED_MATCHES;
+          }
+        }
+        const uRaw = localStorage.getItem(SESSION_USER_KEY);
+        if (uRaw) activeUser = JSON.parse(uRaw);
+      } catch (e) {}
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        if (activeUser) localStorage.setItem(SESSION_USER_KEY, JSON.stringify(activeUser));
+        else localStorage.removeItem(SESSION_USER_KEY);
+      } catch (e) {}
+    }
+
+    function esc(v) {
+      return String(v == null ? '' : v)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function showMsg(text, err) {
+      const el = document.getElementById('toast');
+      el.textContent = text;
+      el.style.background = err ? '#7f1d1d' : '#065f46';
+      el.style.borderColor = err ? '#e63946' : '#10b981';
+      el.style.display = 'block';
+      setTimeout(() => { el.style.display = 'none'; }, 2800);
+    }
+
+    function formatNowDateTime() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} · ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    async function initCloud() {
+      if (!window.firebase) return;
+      try {
+        if (!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        cloudDb = firebase.firestore();
+        cloudOnline = true;
+
+        cloudDb.collection('team_posts').onSnapshot(snap => {
+          const arr = [];
+          snap.forEach(doc => arr.push(doc.data()));
+          arr.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          if (arr.length) {
+            state.posts = arr;
+            saveState();
+            if (document.getElementById('screenFeed').classList.contains('active')) renderFeed();
+          }
+        });
+
+        cloudDb.collection('practice_attendance').onSnapshot(snap => {
+          const arr = [];
+          snap.forEach(doc => arr.push(doc.data()));
+          arr.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+          if (arr.length) {
+            state.attendanceSessions = arr;
+            saveState();
+            if (document.getElementById('screenAttendance').classList.contains('active')) renderAttendance();
+          }
+        });
+      } catch (e) {
+        cloudOnline = false;
+      }
+    }
+
+    function switchAuthMode(mode) {
+      const isLogin = mode === 'login';
+      document.getElementById('btnAuthLogin').className = isLogin ? 'choice-btn active-login' : 'choice-btn';
+      document.getElementById('btnAuthSignup').className = !isLogin ? 'choice-btn active-signup' : 'choice-btn';
+      document.getElementById('loginFormPanel').style.display = isLogin ? 'block' : 'none';
+      document.getElementById('signupFormPanel').style.display = !isLogin ? 'block' : 'none';
+    }
+
+    async function doEmailLogin() {
+      const email = document.getElementById('loginEmailInput').value.trim().toLowerCase();
+      const pass = document.getElementById('loginPassInput').value;
+      if (!email || !pass) {
+        showMsg('Please enter email and password.', true);
+        return;
+      }
+
+      if (cloudOnline && window.firebase) {
+        try {
+          const cred = await firebase.auth().signInWithEmailAndPassword(email, pass);
+          const uid = cred.user.uid;
+          let prof = state.accounts[uid];
+          try {
+            const snap = await cloudDb.collection('users').doc(uid).get();
+            if (snap.exists) prof = snap.data();
+          } catch (e) {}
+          activeUser = prof || {
+            uid,
+            name: email.split('@')[0],
+            gmail: email,
+            age: '',
+            gender: 'Male',
+            roles: 'Handler, Cutter',
+            jersey: ''
+          };
+          state.accounts[uid] = activeUser;
+          isOnboardingProfile = false;
+          saveState();
+          openMainApp('feed');
+          return;
+        } catch (e) {
+          showMsg('Invalid email or password.', true);
+          return;
+        }
+      }
+
+      const found = Object.values(state.accounts).find(u => u.gmail === email && u.password === pass);
+      if (!found) {
+        showMsg('Account not found. Tap Create Account first.', true);
+        return;
+      }
+      activeUser = found;
+      isOnboardingProfile = false;
+      saveState();
+      openMainApp('feed');
+    }
+
+    async function doCreateAccount() {
+      const name = document.getElementById('signupNameInput').value.trim();
+      const gmail = document.getElementById('signupEmailInput').value.trim().toLowerCase();
+      const pass = document.getElementById('signupPassInput').value;
+      if (!name || !gmail || pass.length < 6) {
+        showMsg('Enter name, gmail, and 6+ character password.', true);
+        return;
+      }
+
+      let uid = 'u_' + Date.now();
+      if (cloudOnline && window.firebase) {
+        try {
+          const cred = await firebase.auth().createUserWithEmailAndPassword(gmail, pass);
+          uid = cred.user.uid;
+        } catch (e) {
+          showMsg(e.message, true);
+          return;
+        }
+      }
+
+      const profile = {
+        uid,
+        name,
+        gmail,
+        password: pass,
+        age: '',
+        gender: 'Male',
+        roles: '',
+        jersey: ''
+      };
+      state.accounts[uid] = profile;
+      activeUser = profile;
+      isOnboardingProfile = true;
+      saveState();
+      if (cloudOnline && cloudDb) {
+        await cloudDb.collection('users').doc(uid).set(profile).catch(() => {});
+      }
+      showBasicInfoScreen(true);
+    }
+
+    function showBasicInfoScreen(onboarding) {
+      isOnboardingProfile = onboarding;
+      document.getElementById('topbarAuthControls').style.display = 'flex';
+      document.getElementById('mainBottomNav').style.display = onboarding ? 'none' : 'flex';
+      document.getElementById('headerPlayerBtn').textContent = activeUser.name || 'Player';
+      document.getElementById('basicInfoHeading').textContent = onboarding ? 'Basic Information' : 'Edit Basic Information';
+      document.getElementById('basicInfoSub').textContent = 'Name, Gmail, Age, Gender, Game Roles, and Jersey Number.';
+      document.getElementById('saveBasicInfoBtn').textContent = onboarding ? 'Save & Continue' : 'Save Basic Info';
+
+      document.getElementById('infoName').value = activeUser.name || '';
+      document.getElementById('infoGmail').value = activeUser.gmail || '';
+      document.getElementById('infoAge').value = activeUser.age || '';
+      document.getElementById('infoGender').value = activeUser.gender || 'Male';
+      document.getElementById('infoRoles').value = activeUser.roles || '';
+      document.getElementById('infoJersey').value = activeUser.jersey || '';
+
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screenBasicInfo').classList.add('active');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    async function saveBasicInformation() {
+      if (!activeUser) return;
+      activeUser.name = document.getElementById('infoName').value.trim() || activeUser.name;
+      activeUser.gmail = document.getElementById('infoGmail').value.trim() || activeUser.gmail;
+      activeUser.age = document.getElementById('infoAge').value.trim();
+      activeUser.gender = document.getElementById('infoGender').value;
+      activeUser.roles = document.getElementById('infoRoles').value.trim();
+      activeUser.jersey = document.getElementById('infoJersey').value.trim();
+
+      state.accounts[activeUser.uid] = activeUser;
+      saveState();
+      document.getElementById('headerPlayerBtn').textContent = activeUser.name;
+
+      if (cloudOnline && cloudDb) {
+        await cloudDb.collection('users').doc(activeUser.uid).set(activeUser, { merge: true }).catch(() => {});
+      }
+      showMsg('Basic information saved');
+      if (isOnboardingProfile) {
+        isOnboardingProfile = false;
+        openMainApp('feed');
+      } else {
+        openMenuScreen('profile');
+      }
+    }
+
+    async function doLogout() {
+      if (cloudOnline && window.firebase && firebase.auth().currentUser) {
+        await firebase.auth().signOut().catch(() => {});
+      }
+      activeUser = null;
+      isOnboardingProfile = false;
+      saveState();
+      document.getElementById('topbarAuthControls').style.display = 'none';
+      document.getElementById('mainBottomNav').style.display = 'none';
+      document.getElementById('headerMenuBtn').classList.remove('active');
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById('screenAuth').classList.add('active');
+    }
+
+    function openMainApp(tabName) {
+      document.getElementById('topbarAuthControls').style.display = 'flex';
+      document.getElementById('mainBottomNav').style.display = 'flex';
+      document.getElementById('headerPlayerBtn').textContent = activeUser.name || 'Player';
+      showTab(tabName || 'feed');
+    }
+
+    function showTab(tabName) {
+      document.getElementById('headerMenuBtn').classList.remove('active');
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.bnav-btn').forEach(b => b.classList.remove('active'));
+
+      if (tabName === 'feed') {
+        document.getElementById('screenFeed').classList.add('active');
+        document.getElementById('navFeed').classList.add('active');
+        renderFeed();
+      } else if (tabName === 'stats') {
+        document.getElementById('screenStats').classList.add('active');
+        document.getElementById('navStats').classList.add('active');
+        renderReadOnlyStats();
+      } else if (tabName === 'attendance') {
+        document.getElementById('screenAttendance').classList.add('active');
+        document.getElementById('navAttendance').classList.add('active');
+        renderAttendance();
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openMenuScreen(subtab) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.querySelectorAll('.bnav-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById('headerMenuBtn').classList.add('active');
+      document.getElementById('screenMenu').classList.add('active');
+      setMenuSubtab(subtab || 'history');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function setMenuSubtab(subtab) {
+      const isHist = subtab === 'history';
+      document.getElementById('subtabHistory').className = isHist ? 'menu-subtab active' : 'menu-subtab';
+      document.getElementById('subtabProfile').className = !isHist ? 'menu-subtab active' : 'menu-subtab';
+      document.getElementById('menuHistoryPanel').style.display = isHist ? 'block' : 'none';
+      document.getElementById('menuProfilePanel').style.display = !isHist ? 'block' : 'none';
+
+      if (isHist) {
+        renderMenuMatchHistory();
+      } else {
+        renderMenuProfileCard();
+      }
+    }
+
+    function renderMenuProfileCard() {
+      const u = activeUser || {};
+      document.getElementById('menuProfilePanel').innerHTML = `
+        <div class="card">
+          <div class="card-title">Basic Information</div>
+          <div class="card-sub">
+            <strong>Name:</strong> ${esc(u.name || '-')}<br/>
+            <strong>Gmail:</strong> ${esc(u.gmail || '-')}<br/>
+            <strong>Age:</strong> ${esc(u.age || '-')}<br/>
+            <strong>Gender:</strong> ${esc(u.gender || '-')}<br/>
+            <strong>Game Roles:</strong> ${esc(u.roles || '-')}<br/>
+            <strong>Jersey Number:</strong> ${esc(u.jersey || '-')}
+          </div>
+          <button type="button" class="btn btn-green btn-full" onclick="showBasicInfoScreen(false)">Edit Basic Information</button>
+          <button type="button" class="btn btn-dark btn-full" style="margin-top:8px;" onclick="doLogout()">Logout</button>
+        </div>
+      `;
+    }
+
+    function renderMenuMatchHistory() {
+      const tmEl = document.getElementById('readOnlyTeamMatchesList');
+      const matches = state.teamMatches || [];
+      if (!matches.length) {
+        tmEl.innerHTML = '<div class="card-sub" style="margin:0;">No matches found in tracker Excel.</div>';
+      } else {
+        tmEl.innerHTML = matches.map(m => `
+          <div class="match-ro-card">
+            <div>
+              <strong>${esc(m.matchNo)} vs ${esc(m.opponent)}</strong>
+              <div style="font-size:0.72rem;color:#94a3b8;">${esc(m.day)} · Score: ${esc(m.score)}</div>
+            </div>
+            <span class="st-pill ${m.result === 'Loss' ? 'absent' : 'present'}">${esc(m.result)}</span>
+          </div>
+        `).join('');
+      }
+
+      const mine = getMyTrackerRows();
+      const myEl = document.getElementById('myMatchHistoryList');
+      if (!mine.length) {
+        myEl.innerHTML = `<div class="card-sub" style="margin:0;">No individual match history found for ${esc(activeUser.name)} yet.</div>`;
+        return;
+      }
+      myEl.innerHTML = mine.map(r => `
+        <div class="stat-detail-card">
+          <div class="stat-detail-top">
+            <strong>${esc(r.day)} · ${esc(r.matchNo)} vs ${esc(r.opponent)}</strong>
+            <span class="net-tag ${r.net > 0 ? 'pos' : (r.net < 0 ? 'neg' : 'neu')}">Net ${r.net > 0 ? '+' + r.net : r.net}</span>
+          </div>
+          <div style="font-size:0.76rem;color:#cbd5e1;">
+            Role: ${esc(r.role)} · Pts: ${r.points} · Goals: ${r.goals} · Assists: ${r.assists} · Ds: ${r.ds} · TO: ${r.turnovers}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function onPhotoFilePick(ev) {
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = e => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 900;
+          const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * ratio);
+          canvas.height = Math.round(img.height * ratio);
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          draftPhotoData = canvas.toDataURL('image/jpeg', 0.72);
+          document.getElementById('postPhotoLabel').textContent = f.name;
+          document.getElementById('postPhotoPreviewImg').src = draftPhotoData;
+          document.getElementById('postPhotoPreviewWrap').classList.add('show');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(f);
+    }
+
+    function clearPostPhoto() {
+      draftPhotoData = '';
+      document.getElementById('postPhotoFile').value = '';
+      document.getElementById('postPhotoLabel').textContent = 'No image selected';
+      document.getElementById('postPhotoPreviewWrap').classList.remove('show');
+    }
+
+    async function submitFeedUpdate() {
+      const txt = document.getElementById('postComposerText').value.trim();
+      if (!txt && !draftPhotoData) {
+        showMsg('Enter text or select an image to post.', true);
+        return;
+      }
+      const item = {
+        id: 'post_' + Date.now(),
+        authorUid: activeUser.uid,
+        authorName: activeUser.name,
+        text: txt,
+        photo: draftPhotoData || '',
+        time: formatNowDateTime(),
+        createdAt: Date.now(),
+        likes: [],
+        replies: []
+      };
+      state.posts.unshift(item);
+      document.getElementById('postComposerText').value = '';
+      clearPostPhoto();
+      saveState();
+      renderFeed();
+      if (cloudOnline && cloudDb) {
+        await cloudDb.collection('team_posts').doc(item.id).set(item).catch(() => {});
+      }
+      showMsg('Posted to feed');
+    }
+
+    async function toggleFeedLike(postId) {
+      const p = state.posts.find(x => x.id === postId);
+      if (!p) return;
+      if (!p.likes) p.likes = [];
+      const i = p.likes.indexOf(activeUser.uid);
+      if (i >= 0) p.likes.splice(i, 1);
+      else p.likes.push(activeUser.uid);
+      saveState();
+      renderFeed();
+      if (cloudOnline && cloudDb) {
+        await cloudDb.collection('team_posts').doc(postId).set({ likes: p.likes }, { merge: true }).catch(() => {});
+      }
+    }
+
+    async function submitFeedReply(postId) {
+      const inp = document.getElementById('r_inp_' + postId);
+      const val = inp ? inp.value.trim() : '';
+      if (!val) return;
+      const p = state.posts.find(x => x.id === postId);
+      if (!p) return;
+      if (!p.replies) p.replies = [];
+      p.replies.push({ by: activeUser.name, text: val });
+      saveState();
+      renderFeed();
+      if (cloudOnline && cloudDb) {
+        await cloudDb.collection('team_posts').doc(postId).set({ replies: p.replies }, { merge: true }).catch(() => {});
+      }
+    }
+
+    function renderFeed() {
+      const box = document.getElementById('feedPostsContainer');
+      if (!state.posts.length) {
+        box.innerHTML = '<div class="card"><div class="card-sub" style="margin:0;">No posts yet. Share an update or photo above.</div></div>';
+        return;
+      }
+      box.innerHTML = state.posts.map(p => {
+        const liked = (p.likes || []).includes(activeUser.uid);
+        const repHtml = (p.replies || []).map(r => `<div class="reply-line"><strong>${esc(r.by)}:</strong> ${esc(r.text)}</div>`).join('');
+        return `
+          <div class="feed-item">
+            <div class="feed-head">
+              <div class="feed-author-row">
+                <div class="avatar">${esc((p.authorName || 'G').slice(0, 2).toUpperCase())}</div>
+                <div>
+                  <div class="feed-name">${esc(p.authorName)}</div>
+                  <div class="feed-time">${esc(p.time || '')}</div>
+                </div>
+              </div>
+            </div>
+            ${p.text ? `<div class="feed-text">${esc(p.text)}</div>` : ''}
+            ${p.photo ? `<img class="feed-photo" src="${p.photo}" alt="Feed post photo" />` : ''}
+            <div class="react-row">
+              <button type="button" class="react-btn ${liked ? 'active' : ''}" onclick="toggleFeedLike('${p.id}')">🔥 ${(p.likes || []).length}</button>
+            </div>
+            <div class="reply-box">
+              ${repHtml}
+              <div class="reply-form">
+                <input type="text" id="r_inp_${p.id}" placeholder="Reply..." />
+                <button type="button" class="btn btn-dark btn-sm" onclick="submitFeedReply('${p.id}')">Send</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function getMyTrackerRows() {
+      if (!activeUser) return [];
+      const uName = (activeUser.name || '').trim().toLowerCase();
+      const uPrefix = (activeUser.gmail || '').split('@')[0].trim().toLowerCase();
+      const matched = (state.trackerStats || []).filter(r => {
+        const rn = (r.playerName || '').trim().toLowerCase();
+        return (uName && rn === uName) || (uName && rn.startsWith(uName + ' ')) || (uPrefix && rn === uPrefix);
+      });
+      if (matched.length) return matched;
+      return (state.trackerStats || []).filter(r => (r.playerName || '').trim().toLowerCase() === 'pavan');
+    }
+
+    function renderReadOnlyStats() {
+      const rows = getMyTrackerRows();
+      const targetName = rows.length ? rows[0].playerName : (activeUser ? activeUser.name : 'Player');
+      document.getElementById('statsPlayerTitle').textContent = `${targetName} — Stats`;
+      document.getElementById('statsPlayerSub').textContent = `Read-only stats from tracker (${rows.length} records).`;
+
+      let totGoals = 0, totAssists = 0, totDs = 0, totNet = 0;
+      rows.forEach(r => {
+        totGoals += Number(r.goals || 0);
+        totAssists += Number(r.assists || 0);
+        totDs += Number(r.ds || 0);
+        totNet += Number(r.net || 0);
+      });
+
+      document.getElementById('playerTotalsKpis').innerHTML = `
+        <div class="kpi-box"><div class="kpi-val">${totGoals}</div><div class="kpi-lbl">Goals</div></div>
+        <div class="kpi-box"><div class="kpi-val">${totAssists}</div><div class="kpi-lbl">Assists</div></div>
+        <div class="kpi-box"><div class="kpi-val">${totDs}</div><div class="kpi-lbl">Def Ds</div></div>
+        <div class="kpi-box"><div class="kpi-val">${totNet > 0 ? '+' + totNet : totNet}</div><div class="kpi-lbl">Net Impact</div></div>
+      `;
+
+      const listEl = document.getElementById('playerMatchStatsList');
+      if (!rows.length) {
+        listEl.innerHTML = '<div class="card-sub" style="margin:0;">No tracker stats found for this player yet.</div>';
+        return;
+      }
+
+      listEl.innerHTML = rows.map(r => {
+        const n = Number(r.net || 0);
+        const nCls = n > 0 ? 'pos' : (n < 0 ? 'neg' : 'neu');
+        return `
+          <div class="stat-detail-card">
+            <div class="stat-detail-top">
+              <strong>${esc(r.day)} · ${esc(r.matchNo)} vs ${esc(r.opponent)} (${esc(r.result)})</strong>
+              <span class="net-tag ${nCls}">Net ${n > 0 ? '+' + n : n}</span>
+            </div>
+            <div style="font-size:0.78rem;color:#e2e8f0;margin-bottom:4px;">
+              Role: <strong>${esc(r.role)}</strong> · Points: <strong>${r.points}</strong> ·
+              Goals: <strong>${r.goals}</strong> (${r.easyGoals || 0} Easy, ${r.difficultGoals || 0} Diff) ·
+              Assists: <strong>${r.assists}</strong> · Hockey: <strong>${r.hockeyAssists || 0}</strong> ·
+              Ds: <strong>${r.ds}</strong> · Turnovers: <strong>${r.turnovers}</strong>
+            </div>
+            ${r.strengths ? `<div style="font-size:0.74rem;color:#6ee7b7;">Worked Well: ${esc(r.strengths)}</div>` : ''}
+            ${r.lacks ? `<div style="font-size:0.74rem;color:#fca5a5;">Lacked / Errors: ${esc(r.lacks)}</div>` : ''}
+            ${r.note ? `<div style="font-size:0.74rem;color:#94a3b8;">Note: ${esc(r.note)}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function createPracticeSession() {
+      const title = document.getElementById('newSessName').value.trim();
+      const dt = document.getElementById('newSessDateTime').value.trim() || formatNowDateTime();
+      if (!title) {
+        showMsg('Enter a session name.', true);
+        return;
+      }
+      const sess = {
+        id: 'sess_' + Date.now(),
+        title,
+        sessionDateTime: dt,
+        createdAt: Date.now(),
+        submissions: {}
+      };
+      state.attendanceSessions.unshift(sess);
+      document.getElementById('newSessName').value = '';
+      document.getElementById('newSessDateTime').value = '';
+      saveState();
+      renderAttendance();
+      if (cloudOnline && cloudDb) {
+        await cloudDb.collection('practice_attendance').doc(sess.id).set(sess).catch(() => {});
+      }
+      showMsg('Attendance session created');
+    }
+
+    function toggleSessionPanel(sessId) {
+      const panel = document.getElementById('panel_' + sessId);
+      if (panel) panel.classList.toggle('open');
+    }
+
+    function pickAttChoice(sessId, choice) {
+      const btnP = document.getElementById('btn_p_' + sessId);
+      const btnL = document.getElementById('btn_l_' + sessId);
+      const hid = document.getElementById('choice_' + sessId);
+      if (!hid) return;
+      const next = hid.value === choice ? '' : choice;
+      hid.value = next;
+      btnP.className = next === 'Present' ? 'att-choice picked-present' : 'att-choice';
+      btnL.className = next === 'Late' ? 'att-choice picked-late' : 'att-choice';
+    }
+
+    async function submitSessionAttendance(sessId) {
+      const sess = state.attendanceSessions.find(s => s.id === sessId);
+      if (!sess) return;
+      const hid = document.getElementById('choice_' + sessId);
+      const picked = hid ? hid.value : '';
+      const finalStatus = (picked === 'Present' || picked === 'Late') ? picked : 'Absent';
+      const submittedAt = formatNowDateTime();
+
+      if (!sess.submissions) sess.submissions = {};
+      sess.submissions[activeUser.uid] = {
+        playerName: activeUser.name,
+        status: finalStatus,
+        submittedAt
+      };
+
+      saveState();
+      renderAttendance();
+      if (cloudOnline && cloudDb) {
+        const patch = {};
+        patch['submissions.' + activeUser.uid] = sess.submissions[activeUser.uid];
+        await cloudDb.collection('practice_attendance').doc(sessId).update(patch).catch(async () => {
+          await cloudDb.collection('practice_attendance').doc(sessId).set(sess, { merge: true });
+        });
+      }
+      showMsg(`Submitted: ${finalStatus} (${submittedAt})`);
+    }
+
+    function renderAttendance() {
+      const wrap = document.getElementById('attendanceList');
+      wrap.innerHTML = (state.attendanceSessions || []).map(sess => {
+        const mySub = sess.submissions && sess.submissions[activeUser.uid];
+        const curPick = (mySub && (mySub.status === 'Present' || mySub.status === 'Late')) ? mySub.status : '';
+        const subsList = Object.values(sess.submissions || {});
+
+        const rowsHtml = subsList.map(sub => {
+          const cls = sub.status === 'Present' ? 'present' : (sub.status === 'Late' ? 'late' : 'absent');
+          return `
+            <div class="att-log-row">
+              <div>
+                <strong>${esc(sub.playerName)}</strong>
+                <div style="font-size:0.68rem;color:#94a3b8;">Submitted: ${esc(sub.submittedAt)}</div>
+              </div>
+              <span class="st-pill ${cls}">${esc(sub.status)}</span>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="att-card">
+            <div class="att-session-head" onclick="toggleSessionPanel('${sess.id}')">
+              <div>
+                <div class="card-title">${esc(sess.title)}</div>
+                <div class="card-sub" style="margin:0;">Date &amp; Time: <strong>${esc(sess.sessionDateTime)}</strong> · Tap to mark attendance</div>
+              </div>
+              <span class="st-pill ${mySub ? (mySub.status === 'Present' ? 'present' : (mySub.status === 'Late' ? 'late' : 'absent')) : 'absent'}">
+                ${mySub ? esc(mySub.status) : 'Absent'}
+              </span>
+            </div>
+
+            <div class="att-checkin-panel open" id="panel_${sess.id}">
+              <input type="hidden" id="choice_${sess.id}" value="${esc(curPick)}" />
+              <div class="att-two-btns">
+                <button type="button" class="att-choice ${curPick === 'Present' ? 'picked-present' : ''}" id="btn_p_${sess.id}" onclick="pickAttChoice('${sess.id}', 'Present')">Present</button>
+                <button type="button" class="att-choice ${curPick === 'Late' ? 'picked-late' : ''}" id="btn_l_${sess.id}" onclick="pickAttChoice('${sess.id}', 'Late')">Late</button>
+              </div>
+              <div class="card-sub" style="font-size:0.72rem;margin-bottom:8px;">Without Present or Late selected, submitting records <strong>Absent</strong> with date &amp; time.</div>
+              <button type="button" class="btn btn-green btn-full" onclick="submitSessionAttendance('${sess.id}')">Submit Attendance</button>
+              ${rowsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    (async function boot() {
+      loadState();
+      await initCloud();
+      if (activeUser) {
+        openMainApp('feed');
+      }
+    })();
+  </script>
+</body>
+</html>
